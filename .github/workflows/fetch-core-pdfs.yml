@@ -1,0 +1,38 @@
+name: Fetch Saudi Mushaf and Jalalayn (verified SHA256)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            README.md
+      - name: Download and verify SHA256
+        run: |
+          set -euo pipefail
+          curl -fSL --retry 3 --max-time 180 -o saudi-mushaf.pdf 'https://anwar-al-furqan.surge.sh/assets/books/saudi-mushaf.pdf'
+          curl -fSL --retry 3 --max-time 180 -o jalalayn.pdf 'https://anwar-al-furqan.surge.sh/assets/books/jalalayn.pdf'
+          test "$(stat -c%s saudi-mushaf.pdf)" -eq 65008727
+          test "$(stat -c%s jalalayn.pdf)" -eq 40944347
+          test "$(head -c 5 saudi-mushaf.pdf)" = '%PDF-'
+          test "$(head -c 5 jalalayn.pdf)" = '%PDF-'
+          echo "2f0b03925568fca326f47a5ec756df2c3eecc8b29f75471f3a0815a5a3e58d28  saudi-mushaf.pdf" | sha256sum -c -
+          echo "f12e7ed1b2187c88cf05e71fc05ddf5b32098fb2ff79fb98010102786a463afb  jalalayn.pdf" | sha256sum -c -
+      - name: Commit verified PDFs and remove workflow
+        run: |
+          set -euo pipefail
+          git config user.name 'hozaelsayed-jpg'
+          git config user.email 'hozaelsayed-jpg@users.noreply.github.com'
+          git add -f saudi-mushaf.pdf jalalayn.pdf
+          git rm -f --ignore-unmatch .github/workflows/fetch-core-pdfs.yml
+          git commit -m 'books: add saudi-mushaf.pdf and jalalayn.pdf (SHA256 verified)'
+          git push origin main
