@@ -1,0 +1,29 @@
+name: Fetch Shammarli PDF (verified SHA256)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Download and strictly verify shammarli.pdf
+        run: |
+          set -euo pipefail
+          URL='https://archive.org/download/hdd_20210401_20210401/%D9%83%D8%AA%D8%A7%D8%A8%20%D9%85%D8%B5%D8%AD%D9%81%20%D8%A7%D9%84%D8%B4%D9%85%D8%B1%D9%84%D9%8A%20%D8%A7%D9%84%D8%A7%D8%B5%D8%AF%D8%A7%D8%B1%20%D8%A7%D9%84%D8%A7%D9%88%D9%84.%20HDD.pdf'
+          curl -fSL --retry 5 --retry-delay 5 -o shammarli.pdf "$URL"
+          SIZE=$(wc -c < shammarli.pdf)
+          echo "Downloaded size: $SIZE"
+          test "$SIZE" -eq 97351067
+          HEAD=$(head -c 5 shammarli.pdf)
+          test "$HEAD" = '%PDF-'
+          echo "3d782e7801a9b877c74bbf35bc9b6340e999fa34b585f34271d9cf8ae2e09da8  shammarli.pdf" | sha256sum -c -
+          git config user.name 'hozaelsayed-jpg'
+          git config user.email 'hozaelsayed@gmail.com'
+          git config core.compression 0
+          git add shammarli.pdf
+          git commit -m 'add PDFs: shammarli (verified SHA256)'
+          git push origin HEAD:main
